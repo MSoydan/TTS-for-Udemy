@@ -1,14 +1,14 @@
 // === Udemy TTS PRO (Akıllı Hız, Ton Modu ve İnsansı Ses Optimizasyonu) ===
 
-const MIN_SENTENCE_LENGTH = 40;
-
 let settings = {
   ttsVoice: null,
   ttsPitch: 1.0,
   ttsRate: 1.0,
   ttsAutoSpeed: false,
   ttsPauseSync: true, // YENİ: Varsayılan olarak video durduğunda ses de durur
-  ttsMinWords: 3,
+  ttsMergeMax: 3, // Bir blokta en fazla kaç cümle birleşebilir (1 = birleştirme kapalı)
+  ttsShortChars: 50, // Bu karakterden kısa cümleler "kısa" sayılır ve birleştirilir
+  ttsAutoTranscript: true, // YENİ: Ders açılınca transkript panelini otomatik aç
 };
 
 let ttsQueue = [];
@@ -16,6 +16,12 @@ let isSpeaking = false;
 let lastSpokenBlockIndex = -1;
 let observer = null;
 let videoElement = null;
+// Konuşma durumu (pause/resume yerine kendi takibimiz)
+let currentUtter = null; // Şu an okunan utterance
+let currentText = ""; // Şu an okunan metin
+let lastCharIndex = 0; // Son okunan kelimenin metindeki yeri (onboundary)
+let pendingResumeText = null; // Durdurulan konuşmanın kalan kısmı
+let lastAutoOpenedUrl = null; // Transkripti otomatik açtığımız son ders adresi
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "updateSettings") {
@@ -28,18 +34,33 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       previousSettings.ttsRate !== settings.ttsRate ||
       previousSettings.ttsAutoSpeed !== settings.ttsAutoSpeed;
 
+    const mergeSettingsChanged =
+      previousSettings.ttsMergeMax !== settings.ttsMergeMax ||
+      previousSettings.ttsShortChars !== settings.ttsShortChars;
+
+    // Transkript otomatik açma yeni açıldıysa hemen dene
+    if (!previousSettings.ttsAutoTranscript && settings.ttsAutoTranscript) {
+      lastAutoOpenedUrl = null;
+      autoOpenTranscript();
+    }
+
+    // Birleştirme ayarı değişince bloklar farklı olur; kuyruğu sıfırla ve yeniden başla
+    if (mergeSettingsChanged) {
+      resetSpeech();
+      ttsTrigger();
+    }
+
+    // Hız/ses değişince cümleyi baştan değil, kaldığı yerden yeni ayarla sürdür
     if (speechSettingsChanged && isSpeaking) {
-      speechSynthesis.cancel();
-      isSpeaking = false;
+      interruptSpeech();
       processQueue();
     }
 
     if (videoElement && videoElement.paused) {
       if (settings.ttsPauseSync) {
-        speechSynthesis.pause();
+        interruptSpeech();
       } else {
-        speechSynthesis.resume();
-        if (!isSpeaking) {
+        if (!isSpeaking && !pendingResumeText) {
           lastSpokenBlockIndex = -1;
           ttsTrigger();
         }
@@ -56,7 +77,9 @@ chrome.storage.local.get(
     "ttsRate",
     "ttsAutoSpeed",
     "ttsPauseSync",
-    "ttsMinWords",
+    "ttsMergeMax",
+    "ttsShortChars",
+    "ttsAutoTranscript",
   ],
   (res) => {
     if (res.ttsVoice) settings.ttsVoice = res.ttsVoice;
@@ -66,7 +89,12 @@ chrome.storage.local.get(
       settings.ttsAutoSpeed = res.ttsAutoSpeed;
     if (res.ttsPauseSync !== undefined)
       settings.ttsPauseSync = res.ttsPauseSync;
-    if (res.ttsMinWords !== undefined) settings.ttsMinWords = res.ttsMinWords;
+    if (res.ttsMergeMax !== undefined) settings.ttsMergeMax = res.ttsMergeMax;
+    if (res.ttsShortChars !== undefined)
+      settings.ttsShortChars = res.ttsShortChars;
+    if (res.ttsAutoTranscript !== undefined)
+      settings.ttsAutoTranscript = res.ttsAutoTranscript;
+    autoOpenTranscript();
   },
 );
 
@@ -101,22 +129,31 @@ function cleanText(text) {
     .trim();
 }
 
-function processQueue() {
-  // YENİ MANTIK: Eğer video duraklatıldıysa ve kullanıcı "Video Durunca Sus" dediyse bekle
-  if (videoElement && videoElement.paused && settings.ttsPauseSync) return;
+// Konuşmayı keser ama kalan kısmı saklar; sonra kaldığı kelimeden devam edilir.
+// (speechSynthesis.pause/resume özellikle Edge'in online seslerinde güvenilmez.)
+function interruptSpeech() {
+  if (!isSpeaking || !currentUtter) return;
 
-  if (isSpeaking || ttsQueue.length === 0) return;
+  const remaining = currentText.slice(lastCharIndex).trim();
+  pendingResumeText = remaining || null;
 
-  const block = ttsQueue.shift();
-  if (!block) return;
+  currentUtter = null; // Eski utterance'ın onend/onerror olayları artık yok sayılır
+  isSpeaking = false;
+  speechSynthesis.cancel();
+}
 
-  const cleanedText = cleanText(block.join(" "));
-  if (!cleanedText) {
-    processQueue();
-    return;
-  }
+// Her şeyi sıfırlar (yeni ders, atlama/seek, ayar değişimi)
+function resetSpeech() {
+  currentUtter = null;
+  isSpeaking = false;
+  pendingResumeText = null;
+  ttsQueue = [];
+  lastSpokenBlockIndex = -1;
+  speechSynthesis.cancel();
+}
 
-  const utter = new SpeechSynthesisUtterance(cleanedText);
+function speakText(text) {
+  const utter = new SpeechSynthesisUtterance(text);
   const voice = getVoice();
   if (voice) utter.voice = voice;
 
@@ -134,18 +171,59 @@ function processQueue() {
 
   utter.rate = appliedRate;
   utter.pitch = appliedPitch;
+
+  currentUtter = utter;
+  currentText = text;
+  lastCharIndex = 0;
   isSpeaking = true;
 
+  utter.onboundary = (e) => {
+    if (utter === currentUtter && typeof e.charIndex === "number") {
+      lastCharIndex = e.charIndex;
+    }
+  };
   utter.onend = () => {
+    if (utter !== currentUtter) return; // Kesilmiş eski utterance
+    currentUtter = null;
     isSpeaking = false;
     processQueue();
   };
   utter.onerror = () => {
+    if (utter !== currentUtter) return;
+    currentUtter = null;
     isSpeaking = false;
     processQueue();
   };
 
   speechSynthesis.speak(utter);
+}
+
+function processQueue() {
+  // Video duraklatıldıysa ve kullanıcı "Video Durunca Sus" dediyse bekle
+  if (videoElement && videoElement.paused && settings.ttsPauseSync) return;
+
+  if (isSpeaking) return;
+
+  // Önce yarıda kalan konuşmayı tamamla
+  if (pendingResumeText) {
+    const text = pendingResumeText;
+    pendingResumeText = null;
+    speakText(text);
+    return;
+  }
+
+  if (ttsQueue.length === 0) return;
+
+  const block = ttsQueue.shift();
+  if (!block) return;
+
+  const cleanedText = cleanText(block.join(" "));
+  if (!cleanedText) {
+    processQueue();
+    return;
+  }
+
+  speakText(cleanedText);
 }
 
 function getTranscriptSentences() {
@@ -158,31 +236,55 @@ function getTranscriptSentences() {
   ).map((p) => p.innerText.trim());
 }
 
-function buildBlocks(sentences) {
-  const blocks = [];
+// Adım 1: Udemy altyazı parçalarını (cue) noktalama işaretine göre cümlelere ayırır.
+// Her cümle, kendisini oluşturan cue'ların dizisidir (aktif cue index'i için gerekli).
+function groupIntoSentences(cues) {
+  const sentences = [];
   let temp = [];
-  const minWords = Math.max(1, Number(settings.ttsMinWords) || 1);
 
-  for (let s of sentences) {
-    const clean = s.trim();
+  for (const cue of cues) {
+    const clean = cue.trim();
+    if (!clean) continue;
     temp.push(clean);
-    if (/[.!?]$/.test(clean)) {
-      const joined = temp.join(" ");
-      const wordCount = joined.split(/\s+/).filter(Boolean).length;
-      if (joined.length < MIN_SENTENCE_LENGTH || wordCount < minWords) continue;
-      blocks.push([...temp]);
+    if (/[.!?…]["')\]]?$/.test(clean)) {
+      sentences.push(temp);
       temp = [];
     }
   }
+  if (temp.length) sentences.push(temp);
 
-  if (temp.length) {
-    const trailingText = temp.join(" ");
-    const trailingWordCount = trailingText.split(/\s+/).filter(Boolean).length;
-    if (trailingWordCount < minWords && blocks.length > 0) {
-      blocks[blocks.length - 1].push(...temp);
-    } else {
-      blocks.push([...temp]);
+  return sentences;
+}
+
+// Adım 2: Sadece KISA cümleleri birleştirir.
+// Kural: Mevcut blok kısaysa VEYA sıradaki cümle kısaysa ve blokta
+// henüz en fazla cümle sayısına ulaşılmadıysa sıradaki cümle bloğa eklenir.
+// Uzun cümleler tek başına okunur; "3 cümle" ayarı sadece üst sınırdır.
+function buildBlocks(cues) {
+  const sentences = groupIntoSentences(cues);
+  const maxSentences = Math.max(1, Number(settings.ttsMergeMax) || 1);
+  const shortChars = Math.max(1, Number(settings.ttsShortChars) || 50);
+  const textLength = (parts) => parts.join(" ").length;
+
+  const blocks = [];
+  let i = 0;
+
+  while (i < sentences.length) {
+    let block = [...sentences[i]];
+    let sentenceCount = 1;
+    i++;
+
+    while (
+      i < sentences.length &&
+      sentenceCount < maxSentences &&
+      (textLength(block) < shortChars || textLength(sentences[i]) < shortChars)
+    ) {
+      block.push(...sentences[i]);
+      sentenceCount++;
+      i++;
     }
+
+    blocks.push(block);
   }
 
   return blocks;
@@ -222,10 +324,7 @@ function ttsTrigger() {
     blockIndex < lastSpokenBlockIndex ||
     blockIndex > lastSpokenBlockIndex + 2
   ) {
-    speechSynthesis.cancel();
-    ttsQueue = [];
-    isSpeaking = false;
-    lastSpokenBlockIndex = -1;
+    resetSpeech();
   }
 
   if (blockIndex !== lastSpokenBlockIndex) {
@@ -240,18 +339,53 @@ function setupVideoSync() {
   videoElement = document.querySelector("video");
   if (videoElement) {
     videoElement.addEventListener("pause", () => {
-      if (settings.ttsPauseSync) {
-        speechSynthesis.pause();
-      }
+      if (settings.ttsPauseSync) interruptSpeech();
     });
     videoElement.addEventListener("play", () => {
-      if (settings.ttsPauseSync) {
-        speechSynthesis.resume();
+      if (!settings.ttsPauseSync) return;
+
+      if (pendingResumeText) {
+        // Yarıda kalan cümleyi kaldığı yerden sürdür
+        processQueue();
+      } else {
         if (!isSpeaking) lastSpokenBlockIndex = -1;
         ttsTrigger();
       }
     });
   }
+}
+
+// Transkript panelini otomatik açar. Her ders (URL) için yalnızca bir kez dener;
+// kullanıcı paneli elle kapatırsa aynı derste tekrar açmaz.
+function findTranscriptToggle() {
+  const byPurpose = document.querySelector(
+    "button[data-purpose='transcript-toggle']",
+  );
+  if (byPurpose) return byPurpose;
+
+  // Yedek: Udemy sınıf adları değişirse metne/aria-label'a göre bul
+  return (
+    Array.from(document.querySelectorAll("button")).find((b) =>
+      /transcript|transkript/i.test(
+        (b.getAttribute("aria-label") || "") + " " + (b.innerText || ""),
+      ),
+    ) || null
+  );
+}
+
+function autoOpenTranscript() {
+  if (!settings.ttsAutoTranscript) return;
+  if (lastAutoOpenedUrl === location.href) return;
+  if (document.querySelector(".transcript--transcript-panel--JLceZ")) {
+    lastAutoOpenedUrl = location.href; // Zaten açık
+    return;
+  }
+
+  const toggle = findTranscriptToggle();
+  if (!toggle) return; // Oynatıcı henüz yüklenmedi, sonraki mutasyonda tekrar denenir
+
+  lastAutoOpenedUrl = location.href;
+  if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
 }
 
 function startObserver() {
@@ -260,7 +394,8 @@ function startObserver() {
       ".transcript--transcript-panel--JLceZ",
     );
 
-    if (!videoElement) setupVideoSync();
+    if (!videoElement || !videoElement.isConnected) setupVideoSync();
+    autoOpenTranscript();
 
     if (container && (!observer || observer.target !== container)) {
       if (observer) observer.disconnect();
@@ -271,10 +406,7 @@ function startObserver() {
         attributeFilter: ["class"],
       });
       observer.target = container;
-      speechSynthesis.cancel();
-      ttsQueue = [];
-      isSpeaking = false;
-      lastSpokenBlockIndex = -1;
+      resetSpeech();
       speechSynthesis.getVoices();
     }
   });

@@ -180,23 +180,41 @@
         </select>
       </div>
       <div class="form-group">
-        <label class="setting-label" for="minWordsSelect">
-          Minimum kelime birleştirme sayısı
+        <label class="setting-label" for="mergeMaxSelect">
+          Kısa cümleleri birleştir
           <span
             class="info-icon"
             tabindex="0"
             role="img"
-            aria-label="Minimum kelime sayısı hakkında bilgi"
-            title="Daha akıcı bir konuşma için kısa cümleleri belirlediğiniz kelime sayısından itibaren birleştirir."
+            aria-label="Cümle birleştirme hakkında bilgi"
+            title="Sadece kısa cümleler yanındaki cümleyle birleştirilir; uzun cümleler tek başına okunur. Seçtiğiniz sayı bir blokta birleşebilecek en fazla cümle sayısıdır."
             >ⓘ</span
           >
         </label>
-        <select id="minWordsSelect">
-          <option value="1">1 kelime</option>
-          <option value="3" selected>3 kelime</option>
-          <option value="5">5 kelime</option>
-          <option value="8">8 kelime</option>
-          <option value="12">12 kelime</option>
+        <select id="mergeMaxSelect">
+          <option value="1">Kapalı (her cümle ayrı)</option>
+          <option value="2">En fazla 2 cümle</option>
+          <option value="3" selected>En fazla 3 cümle</option>
+          <option value="4">En fazla 4 cümle</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="setting-label" for="shortCharsSelect">
+          Kısa cümle sınırı
+          <span
+            class="info-icon"
+            tabindex="0"
+            role="img"
+            aria-label="Kısa cümle sınırı hakkında bilgi"
+            title="Bu karakter sayısından kısa olan cümleler birleştirme için 'kısa' sayılır."
+            >ⓘ</span
+          >
+        </label>
+        <select id="shortCharsSelect">
+          <option value="30">30 karakterden kısa</option>
+          <option value="50" selected>50 karakterden kısa</option>
+          <option value="70">70 karakterden kısa</option>
+          <option value="100">100 karakterden kısa</option>
         </select>
       </div>
       <button id="testBtn">▶ Sesi Test Et</button>
@@ -252,6 +270,15 @@
           title="Eğitim videosu duraklatıldığında okuma da dursun."
         >
           ⏸️ Video Durunca Konuşmayı Durdur
+        </label>
+      </div>
+      <div class="checkbox-group">
+        <input type="checkbox" id="autoTranscriptCheck" checked />
+        <label
+          for="autoTranscriptCheck"
+          title="Ders açıldığında transkript panelini kendiliğinden açar."
+        >
+          📄 Transkripti Otomatik Aç
         </label>
       </div>
     </div>

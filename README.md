@@ -13,7 +13,7 @@ Udemy'deki yabancı eğitimleri veya uzun altyazıları takip ederken okuma zahm
 
 ## ⚠️ Önemli Kullanım Notu
 
-Eklentinin akıcı konuşma elde etmesi, altyazıları anlık takip edebilmesi ve senkronize çalışabilmesi için **Udemy'de video izlerken Transkript panellerinin açık olması gerekmektedir.**
+Eklentinin akıcı konuşma elde etmesi, altyazıları anlık takip edebilmesi ve senkronize çalışabilmesi için **Udemy'de video izlerken Transkript panelinin açık olması gerekmektedir.** Eklenti, "📄 Transkripti Otomatik Aç" seçeneği açıkken (varsayılan) paneli ders başında sizin yerinize açar.
 
 - Video oynatıcının altındaki menüden **"Transkript" (Transcript)** butonuna basarak transkript panelini görünür hale getirmeyi unutmayın.
 

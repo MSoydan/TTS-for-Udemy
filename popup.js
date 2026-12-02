@@ -7,7 +7,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const rateValue = document.getElementById("rateValue");
   const autoSpeedCheck = document.getElementById("autoSpeedCheck");
   const pauseSyncCheck = document.getElementById("pauseSyncCheck"); // YENİ
-  const minWordsSelect = document.getElementById("minWordsSelect");
+  const autoTranscriptCheck = document.getElementById("autoTranscriptCheck");
+  const mergeMaxSelect = document.getElementById("mergeMaxSelect");
+  const shortCharsSelect = document.getElementById("shortCharsSelect");
   const rateLabel = document.getElementById("rateLabel");
   const testBtn = document.getElementById("testBtn");
 
@@ -138,7 +140,9 @@ document.addEventListener("DOMContentLoaded", () => {
         "ttsRate",
         "ttsAutoSpeed",
         "ttsPauseSync",
-        "ttsMinWords",
+        "ttsMergeMax",
+        "ttsShortChars",
+        "ttsAutoTranscript",
       ],
       (res) => {
         if (res.ttsLang && langs.includes(res.ttsLang)) {
@@ -165,8 +169,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (res.ttsPauseSync !== undefined) {
           pauseSyncCheck.checked = res.ttsPauseSync; // YENİ
         }
-        if (res.ttsMinWords !== undefined) {
-          minWordsSelect.value = String(res.ttsMinWords);
+        if (res.ttsMergeMax !== undefined) {
+          mergeMaxSelect.value = String(res.ttsMergeMax);
+        }
+        if (res.ttsAutoTranscript !== undefined) {
+          autoTranscriptCheck.checked = res.ttsAutoTranscript;
+        }
+        if (res.ttsShortChars !== undefined) {
+          shortCharsSelect.value = String(res.ttsShortChars);
         }
       },
     );
@@ -256,7 +266,9 @@ document.addEventListener("DOMContentLoaded", () => {
       ttsRate: parseFloat(rateSlider.value),
       ttsAutoSpeed: autoSpeedCheck.checked,
       ttsPauseSync: pauseSyncCheck.checked, // YENİ
-      ttsMinWords: parseInt(minWordsSelect.value, 10),
+      ttsMergeMax: parseInt(mergeMaxSelect.value, 10),
+      ttsShortChars: parseInt(shortCharsSelect.value, 10),
+      ttsAutoTranscript: autoTranscriptCheck.checked,
     };
     chrome.storage.local.set(settings);
 
@@ -283,7 +295,9 @@ document.addEventListener("DOMContentLoaded", () => {
     saveSettings();
   });
   pauseSyncCheck.addEventListener("change", saveSettings); // YENİ
-  minWordsSelect.addEventListener("change", saveSettings);
+  autoTranscriptCheck.addEventListener("change", saveSettings);
+  mergeMaxSelect.addEventListener("change", saveSettings);
+  shortCharsSelect.addEventListener("change", saveSettings);
 
   if (typeof speechSynthesis.addEventListener === "function") {
     speechSynthesis.addEventListener("voiceschanged", populateLanguages);

@@ -22,6 +22,12 @@ let currentText = ""; // Şu an okunan metin
 let lastCharIndex = 0; // Son okunan kelimenin metindeki yeri (onboundary)
 let pendingResumeText = null; // Durdurulan konuşmanın kalan kısmı
 let lastAutoOpenedUrl = null; // Transkripti otomatik açtığımız son ders adresi
+// Geri/ileri sarma ve takılma takibi
+let lastVideoTime = 0; // Videonun son bilinen saniyesi
+let seekTimer = null; // Sarma sonrası transkriptin güncellenmesini bekler
+let lastSeekAt = 0; // Son gerçek sarmanın zamanı
+let transcriptKey = ""; // Ekrandaki transkriptin hangi derse ait olduğu
+let watchdog = null; // onend gelmezse kuyruğun kilitlenmesini önler
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "updateSettings") {
@@ -42,6 +48,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (!previousSettings.ttsAutoTranscript && settings.ttsAutoTranscript) {
       lastAutoOpenedUrl = null;
       autoOpenTranscript();
+      enableTranscriptAutoscroll();
     }
 
     // Birleştirme ayarı değişince bloklar farklı olur; kuyruğu sıfırla ve yeniden başla
@@ -95,6 +102,7 @@ chrome.storage.local.get(
     if (res.ttsAutoTranscript !== undefined)
       settings.ttsAutoTranscript = res.ttsAutoTranscript;
     autoOpenTranscript();
+    enableTranscriptAutoscroll();
   },
 );
 
@@ -176,6 +184,20 @@ function speakText(text) {
   currentText = text;
   lastCharIndex = 0;
   isSpeaking = true;
+
+  // Tarayıcı bazen onend/onerror göndermiyor; o zaman kuyruk sonsuza dek bekliyordu
+  clearInterval(watchdog);
+  const deadline = Date.now() + 5000 + (text.length * 150) / appliedRate;
+  watchdog = setInterval(() => {
+    if (utter !== currentUtter) return clearInterval(watchdog);
+    const dropped = !speechSynthesis.speaking && !speechSynthesis.pending;
+    if (!dropped && Date.now() < deadline) return;
+    clearInterval(watchdog);
+    currentUtter = null;
+    isSpeaking = false;
+    speechSynthesis.cancel();
+    processQueue();
+  }, 1000);
 
   utter.onboundary = (e) => {
     if (utter === currentUtter && typeof e.charIndex === "number") {
@@ -302,8 +324,18 @@ function getActiveIndex() {
 }
 
 function ttsTrigger() {
+  // Sarma sürerken transkript hâlâ eski yeri gösterebilir
+  if (seekTimer || (videoElement && videoElement.seeking)) return;
+
   const sentences = getTranscriptSentences();
   if (!sentences.length) return;
+
+  // Ders değiştiyse (transkript içeriği farklı) baştan başla
+  const key = `${sentences.length}|${sentences[0]}|${sentences[sentences.length - 1]}`;
+  if (key !== transcriptKey) {
+    transcriptKey = key;
+    resetSpeech();
+  }
 
   const blocks = buildBlocks(sentences);
   const activeIndex = getActiveIndex();
@@ -320,10 +352,10 @@ function ttsTrigger() {
     }
   }
 
-  if (
-    blockIndex < lastSpokenBlockIndex ||
-    blockIndex > lastSpokenBlockIndex + 2
-  ) {
+  if (blockIndex < lastSpokenBlockIndex) {
+    // Sarma yokken geriye dönüş, vurgunun anlık titremesidir: tekrar okuma.
+    // Sarmadan hemen sonra ise transkript geç güncellenmiş demektir: oku.
+    if (Date.now() - lastSeekAt > 2000) return;
     resetSpeech();
   }
 
@@ -335,24 +367,59 @@ function ttsTrigger() {
   processQueue();
 }
 
+// Video olayları: isimli fonksiyonlar aynı videoya iki kez bağlanmaz
+function onVideoPause() {
+  if (settings.ttsPauseSync) interruptSpeech();
+}
+
+function onVideoPlay() {
+  // Aynı bloktaysak hiçbir şey eklenmez; yarıda kalan cümle kaldığı yerden sürer
+  ttsTrigger();
+  processQueue();
+}
+
+function onVideoTimeUpdate(e) {
+  if (!e.target.seeking) lastVideoTime = e.target.currentTime;
+}
+
+function onVideoSeeking(e) {
+  // Oynatıcının kendi yaptığı minik atlamaları yok say
+  if (Math.abs(e.target.currentTime - lastVideoTime) < 1) return;
+  lastSeekAt = Date.now();
+  clearTimeout(seekTimer);
+  seekTimer = null;
+  resetSpeech(); // Aynı blok içinde sarılsa bile yeniden okunsun
+}
+
+function onVideoSeeked(e) {
+  lastVideoTime = e.target.currentTime;
+  clearTimeout(seekTimer);
+  seekTimer = setTimeout(() => {
+    seekTimer = null;
+    ttsTrigger();
+  }, 300);
+}
+
 function setupVideoSync() {
   videoElement = document.querySelector("video");
-  if (videoElement) {
-    videoElement.addEventListener("pause", () => {
-      if (settings.ttsPauseSync) interruptSpeech();
-    });
-    videoElement.addEventListener("play", () => {
-      if (!settings.ttsPauseSync) return;
+  if (!videoElement) return;
+  lastVideoTime = videoElement.currentTime;
+  videoElement.addEventListener("pause", onVideoPause);
+  videoElement.addEventListener("play", onVideoPlay);
+  videoElement.addEventListener("timeupdate", onVideoTimeUpdate);
+  videoElement.addEventListener("seeking", onVideoSeeking);
+  videoElement.addEventListener("seeked", onVideoSeeked);
+}
 
-      if (pendingResumeText) {
-        // Yarıda kalan cümleyi kaldığı yerden sürdür
-        processQueue();
-      } else {
-        if (!isSpeaking) lastSpokenBlockIndex = -1;
-        ttsTrigger();
-      }
-    });
-  }
+// Panel açılınca "Otomatik kaydır" kutusunu işaretler. Her kutuya yalnızca bir kez
+// dokunur; kullanıcı elle kaldırırsa geri işaretlenmez.
+const handledAutoscrollBoxes = new WeakSet();
+function enableTranscriptAutoscroll() {
+  if (!settings.ttsAutoTranscript) return;
+  const box = document.querySelector("input[name='autoscroll-checkbox']");
+  if (!box || handledAutoscrollBoxes.has(box)) return;
+  handledAutoscrollBoxes.add(box);
+  if (!box.checked) box.click(); // click: Udemy'nin kendi durumu da güncellensin
 }
 
 // Transkript panelini otomatik açar. Her ders (URL) için yalnızca bir kez dener;
@@ -375,16 +442,16 @@ function findTranscriptToggle() {
 
 function autoOpenTranscript() {
   if (!settings.ttsAutoTranscript) return;
-  if (lastAutoOpenedUrl === location.href) return;
+  if (lastAutoOpenedUrl === location.pathname) return;
   if (document.querySelector(".transcript--transcript-panel--JLceZ")) {
-    lastAutoOpenedUrl = location.href; // Zaten açık
+    lastAutoOpenedUrl = location.pathname; // Zaten açık
     return;
   }
 
   const toggle = findTranscriptToggle();
   if (!toggle) return; // Oynatıcı henüz yüklenmedi, sonraki mutasyonda tekrar denenir
 
-  lastAutoOpenedUrl = location.href;
+  lastAutoOpenedUrl = location.pathname;
   if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
 }
 
@@ -396,6 +463,7 @@ function startObserver() {
 
     if (!videoElement || !videoElement.isConnected) setupVideoSync();
     autoOpenTranscript();
+    enableTranscriptAutoscroll();
 
     if (container && (!observer || observer.target !== container)) {
       if (observer) observer.disconnect();
@@ -403,11 +471,13 @@ function startObserver() {
       observer.observe(container, {
         subtree: true,
         attributes: true,
-        attributeFilter: ["class"],
+        childList: true,
+        attributeFilter: ["class", "data-purpose"],
       });
       observer.target = container;
-      resetSpeech();
+      // Panel yeniden çizildi diye sıfırlama yok (aynı cümle tekrar okunuyordu)
       speechSynthesis.getVoices();
+      ttsTrigger();
     }
   });
   bodyObserver.observe(document.body, { childList: true, subtree: true });

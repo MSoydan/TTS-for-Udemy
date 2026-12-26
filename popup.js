@@ -13,6 +13,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const rateLabel = document.getElementById("rateLabel");
   const testBtn = document.getElementById("testBtn");
 
+  // Gece modu, ses listesinden bağımsız yüklenip kaydedilir
+  const darkModeCheck = document.getElementById("darkModeCheck");
+  const darkThemeSelect = document.getElementById("darkThemeSelect");
+
+  chrome.storage.local.get(["darkMode", "darkTheme"], (res) => {
+    darkModeCheck.checked = res.darkMode === true;
+    if (res.darkTheme) darkThemeSelect.value = res.darkTheme;
+    darkThemeSelect.disabled = !darkModeCheck.checked;
+  });
+
+  function saveThemeSettings() {
+    darkThemeSelect.disabled = !darkModeCheck.checked;
+    // theme.js bu değişikliği kendisi dinler, mesaj göndermeye gerek yok
+    chrome.storage.local.set({
+      darkMode: darkModeCheck.checked,
+      darkTheme: darkThemeSelect.value,
+    });
+  }
+  darkModeCheck.addEventListener("change", saveThemeSettings);
+  darkThemeSelect.addEventListener("change", saveThemeSettings);
+
   let allVoices = [];
   const fallbackLanguageNames = {
     ar: "العربية",

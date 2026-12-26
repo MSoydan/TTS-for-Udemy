@@ -9,11 +9,12 @@ Udemy'deki yabancı eğitimleri veya uzun altyazıları takip ederken okuma zahm
 - **Video Senkronizasyon (Pause-Sync):** Udemy eğitim videosunu duraklattığınızda, okunan sesin de anında durmasını (veya isteğe bağlı olarak o cümleyi bitirmesini) arayüzden ayarlayabilirsiniz.
 - **Akıllı Hız (Auto Speed):** Eğitim videosunun hızı altyazıların hızını geçerse (geride kalırsanız), eklenti konuşma hızını 2.5x'e kadar otomatik olarak artırır ve videoya yetişir.
 - **Akıllı Ses Tonu (Pitch Compensation):** Hız çok arttığında sesin "sincaplaşmasını" (incelmesini) önlemek için ses tonunu (pitch) otomatik olarak dengeler.
+- **Gece Modu:** Eklenti penceresinden açıp kapatabileceğiniz, beş renk seçenekli koyu tema. Varsayılan olarak kapalıdır.
 - **Detaylı Manuel Kontrol:** Hız, ses tonu ve okuyucu dilini/sesini eklenti arayüzünden dilediğiniz gibi değiştirebilirsiniz.
 
 ## ⚠️ Önemli Kullanım Notu
 
-Eklentinin akıcı konuşma elde etmesi, altyazıları anlık takip edebilmesi ve senkronize çalışabilmesi için **Udemy'de video izlerken Transkript panelinin açık olması gerekmektedir.** Eklenti, "📄 Transkripti Otomatik Aç" seçeneği açıkken (varsayılan) paneli ders başında sizin yerinize açar.
+Eklentinin akıcı konuşma elde etmesi, altyazıları anlık takip edebilmesi ve senkronize çalışabilmesi için **Udemy'de video izlerken Transkript panelinin açık olması gerekmektedir.** Eklenti, "📄 Transkripti Otomatik Aç" seçeneği açıkken (varsayılan) paneli ders başında sizin yerinize açar ve "Otomatik kaydır" kutusunu işaretler.
 
 - Video oynatıcının altındaki menüden **"Transkript" (Transcript)** butonuna basarak transkript panelini görünür hale getirmeyi unutmayın.
 
@@ -37,6 +38,10 @@ Eklenti, tarayıcınızın işletim sistemine sunduğu yerleşik ses motorların
 Eğer Google Chrome kullanıyorsanız sesler biraz robotik gelebilir. **En insansı ve pürüzsüz Türkçe sesi almak için bu eklentiyi Microsoft Edge tarayıcısında kullanmanızı şiddetle tavsiye ederiz.** Edge, arka planda gelişmiş yapay zeka sesleri sunar.
 
 Eklenti arayüzüne girdiğinizde listede `✨ Microsoft Emel Online (Natural) (Yüksek Kalite)` gibi bir seçenek göreceksiniz. Bunu seçerek muazzam bir kaliteyle derslerinizi dinleyebilirsiniz.
+
+## Teşekkür
+
+Gece modu, MIT lisanslı [Udemy Theme Control](https://github.com/WyzrdX/udemy-theme-control) projesinden uyarlanmıştır (lisans: `LICENSE-udemy-theme-control.txt`).
 
 ## Katkıda Bulunma
 

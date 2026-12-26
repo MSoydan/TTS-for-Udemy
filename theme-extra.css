@@ -1,0 +1,55 @@
+/* Ders sayfasında asıl temanın açık veya okunmaz bırakabileceği yerler.
+   Hepsi yalnızca gece modu açıkken geçerlidir. */
+
+/* Transkript */
+html.ud-theme-enabled [class*="dashboard-transcript--"],
+html.ud-theme-enabled [class*="transcript--autoscroll-wrapper"] {
+  background-color: var(--ud-theme-page-background) !important;
+  color: var(--ud-theme-text-high-contrast) !important;
+}
+html.ud-theme-enabled [data-purpose="transcript-panel"] [data-purpose="cue-text"] {
+  background-color: transparent !important;
+  color: var(--ud-theme-text-secondary) !important;
+}
+html.ud-theme-enabled [data-purpose="transcript-panel"] [data-purpose="transcript-cue-active"] [data-purpose="cue-text"] {
+  background-color: #4a2d73 !important;
+  color: #ffffff !important;
+}
+
+/* Sekmeler ve ikincil butonlar */
+html.ud-theme-enabled [role="tablist"] .ud-nav-button {
+  color: var(--ud-theme-text-secondary) !important;
+}
+html.ud-theme-enabled [role="tablist"] .ud-nav-button[aria-selected="true"] {
+  color: var(--ud-theme-text-high-contrast) !important;
+}
+html.ud-theme-enabled main .ud-btn-secondary {
+  background-color: transparent !important;
+  color: var(--ud-theme-text-high-contrast) !important;
+}
+html.ud-theme-enabled main .ud-btn-secondary:hover {
+  background-color: var(--ud-theme-interactive-background-hover) !important;
+}
+html.ud-theme-enabled main a.ud-link-underline {
+  color: #c0c4fc !important;
+}
+
+/* Notlardaki kod blokları */
+html.ud-theme-enabled .rt-scaffolding pre {
+  background-color: var(--ud-theme-surface-background) !important;
+  color: #e6e6e6 !important;
+}
+html.ud-theme-enabled .rt-scaffolding pre li {
+  background-color: transparent !important;
+}
+html.ud-theme-enabled .rt-scaffolding :not(pre) > code {
+  background-color: var(--ud-theme-interactive-background-hover) !important;
+  color: #ffd7a8 !important;
+}
+html.ud-theme-enabled .rt-scaffolding .pln { color: #e6e6e6 !important; }
+html.ud-theme-enabled .rt-scaffolding .kwd { color: #c792ea !important; }
+html.ud-theme-enabled .rt-scaffolding .str { color: #c3e88d !important; }
+html.ud-theme-enabled .rt-scaffolding .com { color: #9aa5b8 !important; }
+html.ud-theme-enabled .rt-scaffolding .typ { color: #ffcb6b !important; }
+html.ud-theme-enabled .rt-scaffolding .lit { color: #f78c6c !important; }
+html.ud-theme-enabled .rt-scaffolding .pun { color: #89ddff !important; }

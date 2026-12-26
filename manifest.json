@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Udemy TTS Pro",
-  "version": "4.0",
-  "description": "Udemy altyazılarını gelişmiş ayarlar, akıllı hız kontrolü ve video senkronizasyonu ile seslendirir.",
+  "version": "4.1",
+  "description": "Udemy altyazılarını gelişmiş ayarlar, akıllı hız kontrolü ve video senkronizasyonu ile seslendirir; gece modu içerir.",
   "permissions": ["activeTab", "storage"],
   "icons": {
     "16": "icons/icon16.png",
@@ -18,6 +18,12 @@
     }
   },
   "content_scripts": [
+    {
+      "matches": ["https://www.udemy.com/*"],
+      "js": ["theme-styles.js", "theme-popups.js", "theme.js"],
+      "css": ["theme-extra.css"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["https://www.udemy.com/*"],
       "js": ["content.js"],

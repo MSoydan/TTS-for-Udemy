@@ -157,6 +157,28 @@
         opacity: 0.4;
         cursor: not-allowed;
       }
+      .theme-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .theme-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: #fff;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .theme-row select {
+        width: 140px;
+      }
+      select:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
     </style>
   </head>
   <body>
@@ -164,6 +186,21 @@
       <img class="brand-icon" src="icons/icon48.png" alt="" />
       <span>Udemy Seslendirme (TTS)</span>
     </h2>
+
+    <!-- Görünüm -->
+    <div class="group theme-row">
+      <label class="theme-toggle" for="darkModeCheck">
+        <input type="checkbox" id="darkModeCheck" />
+        🌙 Gece modu
+      </label>
+      <select id="darkThemeSelect" aria-label="Gece modu rengi" disabled>
+        <option value="charcoal">Antrasit</option>
+        <option value="classic">Siyah</option>
+        <option value="pitch-black">Tam siyah</option>
+        <option value="midnight">Gece mavisi</option>
+        <option value="warm-night">Sıcak gece</option>
+      </select>
+    </div>
 
     <!-- Dil ve Ses Grubu -->
     <div class="group">
@@ -276,7 +313,7 @@
         <input type="checkbox" id="autoTranscriptCheck" checked />
         <label
           for="autoTranscriptCheck"
-          title="Ders açıldığında transkript panelini kendiliğinden açar."
+          title="Ders açıldığında transkript panelini açar ve Otomatik kaydır kutusunu işaretler."
         >
           📄 Transkripti Otomatik Aç
         </label>
@@ -285,4 +322,4 @@
 
     <script src="popup.js"></script>
   </body>
-</html>
+</html>
